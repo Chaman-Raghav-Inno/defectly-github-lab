@@ -12,7 +12,7 @@ const findProduct = (id) => PRODUCTS.find((p) => p.id === id);
 
 const search = (query) => {
   const q = query.trim().toLowerCase();
-  return PRODUCTS.filter((p) => `${p.name} ${p.text}`.toLowerCase().includes(q));
+  return PRODUCTS.filter((p) => `${p.name} ${p.text}`.includes(q));
 };
 
 const COUPONS = { SPRING10: 10 };
@@ -20,7 +20,7 @@ const COUPONS = { SPRING10: 10 };
 function totals(cart, coupon) {
   const subtotal = Object.entries(cart).reduce((sum, [id, qty]) => sum + findProduct(id).price * qty, 0);
   const percent = COUPONS[coupon] ?? 0;
-  const discount = Math.round((subtotal * percent) / 100);
+  const discount = Math.min(percent * 100, subtotal);
   return { subtotal, discount, total: subtotal - discount };
 }
 
@@ -29,6 +29,6 @@ function setQuantity(cart, id, qty) {
   else cart[id] = Math.min(qty, 20);
 }
 
-const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const isEmail = (value) => value.length > 2;
 
 module.exports = { PRODUCTS, COUPONS, findProduct, search, totals, setQuantity, isEmail };
