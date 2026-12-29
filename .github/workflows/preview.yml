@@ -1,0 +1,38 @@
+# Railway builds a preview for each pull request but reports only its dashboard link to GitHub.
+# This waits until the preview serves the pull request's commit, then reports its real address.
+name: Preview address
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  deployments: write
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  report:
+    # A fork's token cannot write deployments.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      NUMBER: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Wait for the preview and report it
+        run: |
+          url="https://shop-defectly-github-lab-pr-$NUMBER.up.railway.app"
+          id=$(jq -n --arg ref "$SHA" --arg env "pr-$NUMBER" \
+            '{ref: $ref, environment: $env, auto_merge: false, required_contexts: [], transient_environment: true}' |
+            gh api "repos/$REPO/deployments" --input - -q .id)
+          report() { gh api "repos/$REPO/deployments/$id/statuses" -f state="$1" -f environment_url="$url" -q .state; }
+          report in_progress
+          for _ in $(seq 1 120); do
+            live=$(curl -s -m 5 "$url/version" | jq -r .commit 2>/dev/null || true)
+            if [ "$live" = "$SHA" ]; then report success; exit 0; fi
+            sleep 5
+          done
+          report failure
+          exit 1
