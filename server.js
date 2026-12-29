@@ -75,13 +75,13 @@ const views = {
     return ['Checkout', `<h1>Checkout</h1><p>This is a demo shop. No payment is taken and nothing is sent.</p>
       ${summary(totals(session.cart, session.coupon), session.coupon)}
       <form class="stack" method="post" action="/checkout" novalidate>
-      ${field('name', 'Full name', values, errors)}${field('email', 'Email', values, errors, 'type="email"')}${field('address', 'Delivery address', values, errors)}
+      ${field('name', 'Full name', values, errors)}${field('email', 'Email', values, errors, 'type="email"')}${field('address', 'Delivery address', values, errors)}${field('note', 'Order note (optional, up to 200 characters)', values, errors)}
       <button>Place order</button></form>`];
   },
   order(order) {
     return [`Order ${order.id}`, `<h1>Order ${order.id}</h1><p>Thank you, ${esc(order.name)}. Your order is placed.</p>
       <ul>${order.items.map((i) => `<li>${i.qty} × ${i.name}</li>`).join('')}</ul>
-      ${summary(order, order.coupon)}<p>Delivering to: ${esc(order.address)}</p><p><a href="/">Keep shopping</a></p>`];
+      ${summary(order, order.coupon)}<p>Delivering to: ${esc(order.address)}</p>${order.note ? `<p>Order note: ${esc(order.note)}</p>` : ''}<p><a href="/">Keep shopping</a></p>`];
   },
   login(values = {}, errors = {}) {
     return ['Sign in', `<h1>Sign in</h1><form class="stack" method="post" action="/login" novalidate>
@@ -181,6 +181,7 @@ async function handle(req, res) {
       id: `P${1001 + session.orders.length}`,
       name: form.name.trim(),
       address: form.address.trim(),
+      note: (form.note || '').trim(),
       items: Object.entries(session.cart).map(([id, qty]) => ({ name: findProduct(id).name, qty })),
       coupon: session.coupon,
       ...totals(session.cart, session.coupon),
